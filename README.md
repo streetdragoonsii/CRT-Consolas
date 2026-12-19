@@ -1,6 +1,6 @@
-# CRT Consolas 0.6
+# CRTsim 0.7
 
-[Descargar APK / Download APK](https://github.com/streetdragoonsii/CRT-Consolas/releases/download/v0.6/CRT-Consolas-06.apk) · [Código / Source](./Codigo-Consolas-06.zip)
+[Descargar APK / Download APK](https://github.com/streetdragoonsii/CRT-Consolas/releases/download/v0.7/CRTsim-07.apk) · [Código / Source](./Codigo-CRTsim-07.zip)
 
 ## Español
 
@@ -8,7 +8,7 @@ Superposición estática para Android TV. Instala la APK y permite mostrar conte
 
 - En PREVIEW, usa ↑ ↓ para elegir una fila y ← → para ajustarla. En **Idioma**, cambia entre español e inglés. La primera vez sigue el idioma de Android, con inglés como alternativa.
 - En **Máscara**, recorre 15 modelos, tres patrones clásicos y la opción sin máscara. Ajusta la fuerza RGB y la escala. Los perfiles anteriores conservan sus identificadores. En **Perfiles**, pulsa una flecha lateral para cargar o guardar.
-- Pulsa **OK** para aplicar sobre todas las entradas. Selecciona la fuente desde el televisor. Para retirar el filtro, abre CRT Consolas o apaga la pantalla.
+- Pulsa **OK** para aplicar sobre todas las entradas. Selecciona la fuente desde el televisor. Para retirar el filtro, abre CRTsim o apaga la pantalla.
 - Las líneas son manuales. En una interfaz de 1080p puedes usar hasta 540 líneas. Para Neo Geo prueba 224 líneas y escala 1x.
 
 ## English
@@ -17,7 +17,7 @@ Static overlay for Android TV. Install the APK and allow display over other apps
 
 - In PREVIEW use ↑ ↓ to select a row and ← → to change it. **Language** switches between English and Spanish independently of console profiles.
 - **Mask** cycles through 15 TV presets, three classic patterns and Off. Adjust RGB strength and scale. Press a side arrow on **Profiles** to load or save.
-- Press **OK** to apply across inputs. Select the source on the TV. Reopen CRT Consolas or turn off the screen to remove the overlay.
+- Press **OK** to apply across inputs. Select the source on the TV. Reopen CRTsim or turn off the screen to remove the overlay.
 - Choose lines manually. A 1080p interface supports up to 540 lines. For Neo Geo try 224 lines at 1x.
 
 ## Modelos y referencias / Models and sources
@@ -46,4 +46,4 @@ The linked specifications identify mask families. Pitch, tint and strength are a
 
 Android 8+ · Java 8 · Android SDK 34 · Xiaomi Mi TV 4S
 
-SHA-256 `aca790005c5668ee1bbd59a85a940be23e448cddd36caef7b49c17787084f55f`
+SHA-256 `c554d05d159e91120e312907b6696ed332a894e2a9acb581b1a65482f71fc770`
