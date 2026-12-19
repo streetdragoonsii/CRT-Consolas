@@ -11,7 +11,54 @@ import java.util.ArrayList;
 public class Main extends Activity {
  final int[] rows={0,224,240,288,480,576,720,1080};
  int cursor=0,mask=1,strength=25,pitch=1,edge=10;
- String[] masks={"Sin filtro RGB","RGB vertical","Rejilla CRT","Trama alterna"};
+ static boolean english(Context context){
+  return context.getSharedPreferences("consolas",0).getBoolean("english",
+   !"es".equals(java.util.Locale.getDefault().getLanguage()));
+ }
+ boolean en;
+ String t(String es,String eng){return en?eng:es;}
+ static final String[] models={"Sony Trinitron KV-27FV310",
+  "Sony Trinitron KV-36FV310",
+  "Sony Trinitron KV-13M20",
+  "Sony Trinitron KV-20M40",
+  "JVC AV-27D302",
+  "JVC AV-32D302",
+  "JVC AV-36D303",
+  "Toshiba 14AF43",
+  "Toshiba 20AF46",
+  "Panasonic CT-27SL14",
+  "Panasonic CT-20SL15",
+  "Panasonic CT-32SL15",
+  "Philips 27PT543S37A",
+  "Philips 20PT6341/37",
+  "Philips 27PS55 S121"};
+ String maskName(){
+  if(mask>=4)return models[mask-4];
+  return (en?new String[]{"Off","Vertical RGB","CRT grid","Staggered"}:
+    new String[]{"Sin filtro RGB","RGB vertical","Rejilla CRT","Trama alterna"})[mask];
+ }
+ // Stable profile IDs. Each row describes stripe width, slot period, gap, contrast and tint.
+ static class Pattern {
+  static final int[][] specs={
+   {1,0,0,92,55},{2,0,0,112,38},{1,0,0,76,92},{2,0,0,87,72},
+   {1,6,1,100,54},{1,8,2,110,62},{2,10,2,106,65},
+   {1,4,1,95,85},{1,6,2,115,75},
+   {1,8,1,95,70},{1,5,1,85,80},{2,8,1,110,55},
+   {1,7,2,100,65},{1,5,2,95,48},{2,6,1,90,88}
+  };
+  static int width(int id){return id<4?6:6*specs[id-4][0];}
+  static int height(int id){return id<4?6:Math.max(1,specs[id-4][1]);}
+  static int pixel(int id,int x,int y,int amount){
+   int[] s=id<4?null:specs[id-4];
+   int stripe=s==null?x:x/s[0],period=height(id);
+   int offset=id==2?0:(stripe/3)*(period/2);
+   int gap=s==null?(id==1?0:1):s[2];
+   int a=amount*255/100*(s==null?100:s[3])/100;
+   if((y+offset)%period>=period-gap)return a<<24;
+   int low=s==null?71:s[4];
+   return ((a/2)<<24)|(low*0x010101)|(255<<(16-8*(stripe%3)));
+  }
+ }
  String config(){return mode+","+level+","+smooth+","+mask+","+strength+","+pitch+","+edge;}
  int lines(){return mode==0?240:rows[mode];}
  int mode=1,level=45;
@@ -24,7 +71,7 @@ public class Main extends Activity {
  void save(String name){
   profile=name;dirty=false;
   saved.edit().putString("p."+name,config()).putString("last",name).apply();
-  layer.invalidate();Toast.makeText(this,"Guardado: "+name,Toast.LENGTH_SHORT).show();
+  layer.invalidate();Toast.makeText(this,t("Guardado: ","Saved: ")+name,Toast.LENGTH_SHORT).show();
  }
  void restore(String name){
   String value=saved.getString("p."+name,null);
@@ -32,17 +79,17 @@ public class Main extends Activity {
   String[] parts=value.split(",");
   mode=Integer.parseInt(parts[0]);if(mode==0)mode=2;level=Integer.parseInt(parts[1]);smooth=Boolean.parseBoolean(parts[2]);
   mask=0;strength=25;pitch=1;edge=0;
-  if(parts.length>=7){mask=Integer.parseInt(parts[3]);strength=Integer.parseInt(parts[4]);pitch=Integer.parseInt(parts[5]);edge=Integer.parseInt(parts[6]);}
+  if(parts.length>=7){mask=Integer.parseInt(parts[3]);strength=Integer.parseInt(parts[4]);if(mask<0||mask>=models.length+4)mask=0;pitch=Integer.parseInt(parts[5]);edge=Integer.parseInt(parts[6]);}
   profile=name;dirty=false;hud=true;layer.invalidate();
  }
  void createProfile(){
-  EditText input=new EditText(this);input.setSingleLine();input.setHint("Ej. Mega Drive");
+  EditText input=new EditText(this);input.setSingleLine();input.setHint(t("Ej. Mega Drive","e.g. Mega Drive"));
   input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(24)});
-  AlertDialog d=new AlertDialog.Builder(this).setTitle("Nombre de la consola").setView(input)
-   .setNegativeButton("Cancelar",null).setPositiveButton("Guardar",null).show();
+  AlertDialog d=new AlertDialog.Builder(this).setTitle(t("Nombre de la consola","Console name")).setView(input)
+   .setNegativeButton(t("Cancelar","Cancel"),null).setPositiveButton(t("Guardar","Save"),null).show();
   d.getButton(-1).setOnClickListener(v->{
    String name=input.getText().toString().trim();
-   if(name.isEmpty()||saved.contains("p."+name)){input.setError("Elige otro nombre");return;}
+   if(name.isEmpty()||saved.contains("p."+name)){input.setError(t("Elige otro nombre","Choose a different name"));return;}
    save(name);d.dismiss();
   });
  }
@@ -51,7 +98,7 @@ public class Main extends Activity {
   for(String k:saved.getAll().keySet())if(k.startsWith("p."))names.add(k.substring(2));
   if(names.isEmpty()){createProfile();return;}
   java.util.Collections.sort(names,String.CASE_INSENSITIVE_ORDER);
-  new AlertDialog.Builder(this).setTitle("Cargar perfil").setItems(names.toArray(new String[0]),(d,i)->restore(names.get(i))).show();
+  new AlertDialog.Builder(this).setTitle(t("Cargar perfil","Load profile")).setItems(names.toArray(new String[0]),(d,i)->restore(names.get(i))).show();
  }
  public static class Lines extends Service {
   WindowManager wm; View overlay;
@@ -60,10 +107,10 @@ public class Main extends Activity {
   public void onCreate(){
    super.onCreate();
    NotificationManager nm=getSystemService(NotificationManager.class);
-   nm.createNotificationChannel(new NotificationChannel("crt","Scanlines",NotificationManager.IMPORTANCE_LOW));
+   nm.createNotificationChannel(new NotificationChannel("crt",english(this)?"Scanlines":"L\u00edneas CRT",NotificationManager.IMPORTANCE_LOW));
    PendingIntent back=PendingIntent.getActivity(this,0,new Intent(this,Main.class),PendingIntent.FLAG_IMMUTABLE);
    startForeground(9,new Notification.Builder(this,"crt").setSmallIcon(android.R.drawable.ic_menu_view)
-     .setContentTitle("CRT Consolas").setContentText("Abrir para apagar las lineas").setContentIntent(back).build());
+     .setContentTitle("CRT Consolas").setContentText(english(this)?"Open to turn off the filter":"Abrir para quitar el filtro").setContentIntent(back).build());
    registerReceiver(off,new IntentFilter(Intent.ACTION_SCREEN_OFF));
    wm=getSystemService(WindowManager.class);
   }
@@ -80,7 +127,7 @@ public class Main extends Activity {
     WindowManager.LayoutParams p=new WindowManager.LayoutParams(-1,-1,2038,8|16|256|512,PixelFormat.TRANSLUCENT);
     p.setTitle("CRT Scanlines");
     wm.addView(overlay,p);
-   }catch(RuntimeException problem){Toast.makeText(this,"No se pudo mostrar la capa",Toast.LENGTH_LONG).show();stopSelf();}
+   }catch(RuntimeException problem){Toast.makeText(this,english(this)?"Overlay unavailable":"No se pudo mostrar la capa",Toast.LENGTH_LONG).show();stopSelf();}
    return START_NOT_STICKY;
   }
   public void onDestroy(){
@@ -91,25 +138,25 @@ public class Main extends Activity {
  void nativeMode(){
   if(!android.provider.Settings.canDrawOverlays(this)){
    try{startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,android.net.Uri.parse("package:"+getPackageName())));}
-   catch(RuntimeException e){Toast.makeText(this,"Falta permiso para mostrar sobre otras apps",Toast.LENGTH_LONG).show();}
+   catch(RuntimeException e){Toast.makeText(this,t("Falta permiso para mostrar sobre otras apps","Allow display over other apps"),Toast.LENGTH_LONG).show();}
    return;
   }
   int n=lines();
-  if(level>0&&2*n>layer.getHeight()){Toast.makeText(this,"Reduce el numero de lineas",Toast.LENGTH_SHORT).show();return;}
+  if(level>0&&2*n>layer.getHeight()){Toast.makeText(this,t("Reduce el numero de lineas","Choose fewer lines"),Toast.LENGTH_SHORT).show();return;}
   if(level==0&&(mask==0||strength==0)&&edge==0){finish();return;}
   try{startForegroundService(new Intent(this,Lines.class).putExtra("n",n).putExtra("power",level).putExtra("soft",smooth).putExtra("mask",mask).putExtra("strength",strength).putExtra("pitch",pitch).putExtra("edge",edge));finish();}
-    catch(RuntimeException e){Toast.makeText(this,"No se pudo activar",Toast.LENGTH_LONG).show();}
+    catch(RuntimeException e){Toast.makeText(this,t("No se pudo activar","Could not enable filter"),Toast.LENGTH_LONG).show();}
  }
  protected void onResume(){super.onResume();stopService(new Intent(this,Lines.class));}
  void menu(){
-  String[] opts={"Cargar perfil","Guardar como nuevo perfil",profile.isEmpty()?"Guardar perfil":"Actualizar "+profile,"Ocultar panel","Salir sin filtro"};
-  new AlertDialog.Builder(this).setTitle("Perfiles y vista").setItems(opts,(d,i)->{
+  String[] opts={t("Cargar perfil","Load profile"),t("Guardar como nuevo perfil","Save as new profile"),profile.isEmpty()?t("Guardar perfil","Save profile"):t("Actualizar ","Update ")+profile,t("Ocultar panel","Hide panel"),t("Salir sin filtro","Exit without filter")};
+  new AlertDialog.Builder(this).setTitle(t("Perfiles y vista","Profiles and preview")).setItems(opts,(d,i)->{
    switch(i){case 0:choose();break;case 1:createProfile();break;case 2:if(profile.isEmpty())createProfile();else save(profile);break;case 3:hud=false;break;case 4:finish();}
    layer.invalidate();
   }).show();
  }
  public void onCreate(Bundle b){
-  super.onCreate(b);getWindow().addFlags(128);
+  super.onCreate(b);en=english(this);getWindow().addFlags(128);
   getWindow().getDecorView().setSystemUiVisibility(5894);
   layer=new Layer();setContentView(layer);
   saved=getSharedPreferences("consolas",0);restore(saved.getString("last",""));
@@ -122,7 +169,7 @@ public class Main extends Activity {
   if(k==82){if(e.getRepeatCount()==0)menu();return true;}
   if(k<19||k>22)return super.dispatchKeyEvent(e);
   if(!hud){hud=true;cursor=0;layer.invalidate();return true;}
-  if(k==19||k==20)cursor=(cursor+(k==19?9:1))%10;
+  if(k==19||k==20)cursor=(cursor+(k==19?10:1))%11;
   else{
    int d=k==21?-1:1;
    if(cursor>=1&&cursor<=7)dirty=true;
@@ -131,12 +178,13 @@ public class Main extends Activity {
     case 1:mode=1+(mode-1+d+rows.length-1)%(rows.length-1);break;
     case 2:level=limit(level+d*5,100);break;
     case 3:if(e.getRepeatCount()==0)smooth=!smooth;break;
-    case 4:mask=(mask+d+4)%4;break;
+    case 4:mask=(mask+d+models.length+4)%(models.length+4);break;
     case 5:strength=limit(strength+d*5,65);break;
     case 6:pitch=1+limit(pitch-1+d,3);break;
     case 7:edge=limit(edge+d*5,60);break;
     case 8:if(e.getRepeatCount()==0)menu();break;
-    case 9:hud=false;
+    case 9:if(e.getRepeatCount()==0){en=!en;saved.edit().putBoolean("english",en).apply();layer.chart=layer.makeChart();}break;
+    case 10:hud=false;
    }
   }
   layer.invalidate();return true;
@@ -149,15 +197,11 @@ public class Main extends Activity {
     int key=type*10000+amount*10+size;
     if(last!=key){
      last=key;
-     int a=amount*255/100;
-     Bitmap tile=Bitmap.createBitmap(6*size,6*size,Bitmap.Config.ARGB_8888);
-     int[] rgb={0xff4747,0x47ff47,0x4747ff};
-     for(int y=0;y<6*size;y++)for(int x=0;x<6*size;x++){
-      int col=x/size,row=y/size;
-      int shift=type==3?(col/3)*3:0;
-      boolean gap=type>1&&(row+shift)%6==5;
-      tile.setPixel(x,y,gap?Color.argb(a,0,0,0):((a/2)<<24)|rgb[col%3]);
-     }
+
+     int tw=Pattern.width(type)*size,th=Pattern.height(type)*size;
+     Bitmap tile=Bitmap.createBitmap(tw,th,Bitmap.Config.ARGB_8888);
+     for(int y=0;y<th;y++)for(int x=0;x<tw;x++)
+      tile.setPixel(x,y,Pattern.pixel(type,x/size,y/size,amount));
      grid=new BitmapShader(tile,Shader.TileMode.REPEAT,Shader.TileMode.REPEAT);
     }
     paint.setShader(grid);c.drawRect(0,0,w,h,paint);
@@ -215,7 +259,7 @@ public class Main extends Activity {
    c.drawLine(104,112,216,112,q);c.drawLine(160,72,160,152,q);
    q.setStyle(Paint.Style.FILL);q.setTypeface(Typeface.MONOSPACE);q.setTextSize(10);
    c.drawText("P1   ARCADE   320 x 224",21,18,q);
-   c.drawText("01   RGB   /   FOCUS   /   BLACK LEVEL",24,204,q);
+   c.drawText(t("01  RGB  /  ENFOQUE  /  NIVEL DE NEGRO","01   RGB   /   FOCUS   /   BLACK LEVEL"),24,204,q);
    return b;
   }
   Layer(){super(Main.this);}
@@ -240,24 +284,26 @@ public class Main extends Activity {
    label(c,"PREVIEW",55,60,21,0xff082129,true);
    if(!hud)return;
    box(c,745,25,1248,694,0xfa101922);
-   label(c,"CRT  /  05",773,69,26,0xff69f1ca,true);
-   label(c,(profile.isEmpty()?"Personalizado":shorten(profile))+(dirty?" *":""),942,68,20,0xffd6e1ee,false);
-   String[] names={"Carta de ajuste","L\u00edneas","Intensidad","Suavizado","M\u00e1scara","Fuerza RGB","Subp\u00edxel","Bordes","Perfiles","Panel"};
-   String[] vals={arcade?"Arcade":"Barras",""+n,level+"%",smooth?"S\u00ed":"No",masks[mask],strength+"%",pitch+" px",edge+"%","Abrir","Ocultar"};
-   for(int r=0;r<10;r++){
-    int y=93+r*45;
+   label(c,"CRT  /  06",773,69,26,0xff69f1ca,true);
+   label(c,(profile.isEmpty()?t("Personalizado","Custom"):shorten(profile))+(dirty?" *":""),942,68,20,0xffd6e1ee,false);
+   String[] names=en?new String[]{"Test card","Lines","Intensity","Smoothing","Mask","RGB strength","Scale","Vignette","Profiles","Language","Panel"}:
+     new String[]{"Carta de ajuste","L\u00edneas","Intensidad","Suavizado","M\u00e1scara","Fuerza RGB","Escala","Bordes","Perfiles","Idioma","Panel"};
+   String[] vals={arcade?"Arcade":t("Barras","Bars"),""+n,level+"%",smooth?t("S\u00ed","Yes"):"No",maskName(),strength+"%",pitch+"x",edge+"%",t("Abrir","Open"),en?"English":"Espa\u00f1ol",t("Ocultar","Hide")};
+   for(int r=0;r<11;r++){
+    int y=89+r*41;
     boolean focus=r==cursor;
-    if(focus)box(c,759,y,1234,y+42,0xff69f1ca);
+    if(focus)box(c,759,y,1234,y+39,0xff69f1ca);
     int color=focus?0xff082129:0xffe6eef7;
     label(c,names[r],775,y+29,20,color,focus);
     String v=focus?"\u2039  "+vals[r]+"  \u203a":vals[r];
-    label(c,v,1214,y+29,20,focus?color:0xffa6bbce,focus,true);
+    label(c,v,1214,y+29,r==4?17:20,focus?color:0xffa6bbce,focus,true);
    }
-   String info=!valid&&level>0?"Reduce las l\u00edneas para aplicar":arcade?"Arcade   /   320 x 224   /   4:3":"Barras y escala de grises";
+   String info=!valid&&level>0?t("Reduce las l\u00edneas para aplicar","Choose fewer lines"):arcade?"Arcade   /   320 x 224   /   4:3":t("Barras y escala de grises","Color bars and grayscale");
+   if(cursor==4&&mask>=4&&valid)info=(mask-3)+" / "+models.length+"     "+(mask<8?t("Rejilla de apertura","Aperture grille"):t("M\u00e1scara de ranuras","Slot mask"));
    label(c,info,774,568,17,0xffffd086,false);
    box(c,765,584,1228,638,0xff25473f);
-   label(c,"OK    Aplicar a todas las entradas",794,619,22,0xff93ffdf,true);
-   label(c,"\u2191 \u2193  Elegir     \u2190 \u2192  Ajustar     Atr\u00e1s  Salir",775,671,19,0xffc7d7e5,false);
+   label(c,t("OK    Aplicar a todas las entradas","OK    Apply to all inputs"),794,619,22,0xff93ffdf,true);
+   label(c,t("\u2191 \u2193  Elegir     \u2190 \u2192  Ajustar     Atr\u00e1s  Salir","\u2191 \u2193  Select     \u2190 \u2192  Adjust     Back  Exit"),775,671,19,0xffc7d7e5,false);
   }
   String shorten(String s){return s.length()>17?s.substring(0,16)+"\u2026":s;}
   void box(Canvas c,float x,float y,float end,float bottom,int color){
