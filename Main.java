@@ -110,7 +110,7 @@ public class Main extends Activity {
    nm.createNotificationChannel(new NotificationChannel("crt",english(this)?"Scanlines":"L\u00edneas CRT",NotificationManager.IMPORTANCE_LOW));
    PendingIntent back=PendingIntent.getActivity(this,0,new Intent(this,Main.class),PendingIntent.FLAG_IMMUTABLE);
    startForeground(9,new Notification.Builder(this,"crt").setSmallIcon(android.R.drawable.ic_menu_view)
-     .setContentTitle("CRT Consolas").setContentText(english(this)?"Open to turn off the filter":"Abrir para quitar el filtro").setContentIntent(back).build());
+     .setContentTitle("CRTsim").setContentText(english(this)?"Open to turn off the filter":"Abrir para quitar el filtro").setContentIntent(back).build());
    registerReceiver(off,new IntentFilter(Intent.ACTION_SCREEN_OFF));
    wm=getSystemService(WindowManager.class);
   }
@@ -284,7 +284,7 @@ public class Main extends Activity {
    label(c,"PREVIEW",55,60,21,0xff082129,true);
    if(!hud)return;
    box(c,745,25,1248,694,0xfa101922);
-   label(c,"CRT  /  06",773,69,26,0xff69f1ca,true);
+   label(c,"CRTsim  0.7",773,69,26,0xff69f1ca,true);
    label(c,(profile.isEmpty()?t("Personalizado","Custom"):shorten(profile))+(dirty?" *":""),942,68,20,0xffd6e1ee,false);
    String[] names=en?new String[]{"Test card","Lines","Intensity","Smoothing","Mask","RGB strength","Scale","Vignette","Profiles","Language","Panel"}:
      new String[]{"Carta de ajuste","L\u00edneas","Intensidad","Suavizado","M\u00e1scara","Fuerza RGB","Escala","Bordes","Perfiles","Idioma","Panel"};
