@@ -173,10 +173,59 @@ public class Main extends Activity {
     catch(RuntimeException e){Toast.makeText(this,t("No se pudo activar","Could not enable filter"),Toast.LENGTH_LONG).show();}
  }
  protected void onResume(){super.onResume();stopService(new Intent(this,Lines.class));}
+ String installed,available="";
+ boolean checking,manual;
+ void updateInfo(){
+  String msg=t("Instalada: ","Installed: ")+installed+"\n"+
+   t("Disponible: ","Available: ")+available+"\n\n"+Updates.LATEST;
+  new AlertDialog.Builder(this).setTitle(t("Actualizar CRTsim","Update CRTsim"))
+   .setMessage(msg).setNegativeButton(t("Cerrar","Close"),null)
+   .setPositiveButton(t("Abrir GitHub","Open GitHub"),(d,k)->{
+    try{startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(Updates.LATEST)));}
+    catch(ActivityNotFoundException e){
+     new AlertDialog.Builder(this).setMessage(t("Abre este enlace en otro dispositivo:\n","Open this link on another device:\n")+Updates.LATEST).setPositiveButton("OK",null).show();
+    }
+   }).show();
+ }
+ void checkUpdates(boolean user){
+  if(user){
+   manual=true;
+   Toast.makeText(this,t("Buscando actualizaciones...","Checking for updates..."),Toast.LENGTH_SHORT).show();
+  }
+  if(checking)return;
+  if(!user&&!Updates.due(System.currentTimeMillis(),saved.getLong("checked",0),saved.getBoolean("failed",false)))return;
+  checking=true;
+  new Thread(()->{
+   String result;
+   try{result=Updates.latest();}catch(Exception e){result="";}
+   final String latest=result;
+   SharedPreferences.Editor edit=saved.edit().putLong("checked",System.currentTimeMillis()).putBoolean("failed",latest.isEmpty());
+   if(!latest.isEmpty())edit.putString("release",latest);
+   edit.apply();
+   runOnUiThread(()->{
+    checking=false;
+    if(isFinishing()||isDestroyed())return;
+    if(!latest.isEmpty())available=Updates.newer(latest,installed)?latest:"";
+    layer.invalidate();
+    if(manual){
+     manual=false;
+     if(!latest.isEmpty()&&!available.isEmpty())updateInfo();
+     else Toast.makeText(this,latest.isEmpty()?t("No se pudo consultar GitHub","Could not reach GitHub"):t("Ya tienes la \u00faltima versi\u00f3n","You have the latest version"),Toast.LENGTH_LONG).show();
+    }
+   });
+  },"CRTsim-release").start();
+ }
+ void initUpdates(){
+  try{installed=getPackageManager().getPackageInfo(getPackageName(),0).versionName;}
+  catch(android.content.pm.PackageManager.NameNotFoundException e){return;}
+  String last=saved.getString("release","");
+  if(Updates.newer(last,installed))available=last;
+  checkUpdates(false);
+ }
  void menu(){
-  String[] opts={t("Cargar perfil","Load profile"),t("Guardar como nuevo perfil","Save as new profile"),profile.isEmpty()?t("Guardar perfil","Save profile"):t("Actualizar ","Update ")+profile,t("Ocultar panel","Hide panel"),t("Salir sin filtro","Exit without filter")};
+  String[] opts={t("Cargar perfil","Load profile"),t("Guardar como nuevo perfil","Save as new profile"),profile.isEmpty()?t("Guardar perfil","Save profile"):t("Actualizar ","Update ")+profile,t("Ocultar panel","Hide panel"),t("Salir sin filtro","Exit without filter"),t("Buscar actualizaciones","Check for updates")+(available.isEmpty()?"":"  "+available)};
   new AlertDialog.Builder(this).setTitle(t("Perfiles y vista","Profiles and preview")).setItems(opts,(d,i)->{
-   switch(i){case 0:choose();break;case 1:createProfile();break;case 2:if(profile.isEmpty())createProfile();else save(profile);break;case 3:hud=false;break;case 4:finish();}
+   switch(i){case 0:choose();break;case 1:createProfile();break;case 2:if(profile.isEmpty())createProfile();else save(profile);break;case 3:hud=false;break;case 4:finish();break;case 5:checkUpdates(true);break;}
    layer.invalidate();
   }).show();
  }
@@ -184,7 +233,7 @@ public class Main extends Activity {
   super.onCreate(b);en=english(this);getWindow().addFlags(128);
   getWindow().getDecorView().setSystemUiVisibility(5894);
   layer=new Layer();setContentView(layer);
-  saved=getSharedPreferences("consolas",0);preset(0);restore(saved.getString("last",""));
+  saved=getSharedPreferences("consolas",0);preset(0);restore(saved.getString("last",""));initUpdates();
  }
  public boolean dispatchKeyEvent(KeyEvent e){
   if(e.getAction()!=KeyEvent.ACTION_DOWN)return super.dispatchKeyEvent(e);
@@ -331,7 +380,7 @@ public class Main extends Activity {
    label(c,"PREVIEW",55,60,21,0xff082129,true);
    if(!hud)return;
    box(c,745,25,1248,694,0xfa101922);
-   label(c,"CRTsim  0.8",773,69,26,0xff69f1ca,true);
+   label(c,"CRTsim  "+installed,773,69,26,0xff69f1ca,true);
    label(c,(profile.isEmpty()?t("Personalizado","Custom"):shorten(profile))+(dirty?" *":""),942,68,20,0xffd6e1ee,false);
    String[] names=en?new String[]{"TV model","Lines","Intensity","Smoothing","Mask","RGB strength","Scale","Vignette","Profiles","Language","Test card","Panel"}:
      new String[]{"Modelo TV","L\u00edneas","Intensidad","Suavizado","M\u00e1scara","Fuerza RGB","Escala","Bordes","Perfiles","Idioma","Carta de ajuste","Panel"};
@@ -349,6 +398,7 @@ public class Main extends Activity {
    if(cursor==4&&mask>=4&&valid)info=(mask-3)+" / "+models.length+"     "+(mask<8?t("Rejilla de apertura","Aperture grille"):t("M\u00e1scara de ranuras","Slot mask"));
    if(cursor==0&&valid)info=(model<0?"":(model+1)+"/15   ")+(modified()?t("Ajustado","Edited"):t("M\u00e1scara + l\u00edneas","Mask + lines"))+"   /   "+n+"   /   "+filterName();
    if(cursor==3&&valid)info=t("Paso: ","Pitch: ")+Math.round(100.0*h/n)/100.0+" px   /   "+filterName();
+   if(!available.isEmpty()&&valid)info="CRTsim "+available+t(" disponible  /  Perfiles > Buscar"," available  /  Profiles > Check");
    label(c,info,774,568,17,0xffffd086,false);
    box(c,765,584,1228,638,0xff25473f);
    label(c,t("OK    Aplicar a todas las entradas","OK    Apply to all inputs"),794,619,22,0xff93ffdf,true);
