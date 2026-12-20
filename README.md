@@ -1,11 +1,13 @@
-# CRTsim 0.7
+# CRTsim 0.8
 
-[Descargar APK / Download APK](https://github.com/streetdragoonsii/CRT-Consolas/releases/download/v0.7/CRTsim-07.apk) · [Código / Source](./Codigo-CRTsim-07.zip)
+[Descargar APK / Download APK](https://github.com/streetdragoonsii/CRT-Consolas/releases/download/v0.8/CRTsim-08.apk) · [Código / Source](./Codigo-CRTsim-08.zip)
 
 ## Español
 
 Superposición estática para Android TV. Instala la APK y permite mostrar contenido sobre otras aplicaciones. No necesita leer la señal HDMI.
 
+- **Modelo TV** abre la lista de ajustes. Cada uno de los 15 modelos combina máscara y líneas. Puedes retocar cada valor por separado y guardar el resultado en Perfiles.
+- **Suavizado** ofrece Sin suavizar, Promedio, Nítido, Fino, Coseno y Gaussiano. Para Neo Geo prueba 224 líneas con Nítido o Fino.
 - En PREVIEW, usa ↑ ↓ para elegir una fila y ← → para ajustarla. En **Idioma**, cambia entre español e inglés. La primera vez sigue el idioma de Android, con inglés como alternativa.
 - En **Máscara**, recorre 15 modelos, tres patrones clásicos y la opción sin máscara. Ajusta la fuerza RGB y la escala. Los perfiles anteriores conservan sus identificadores. En **Perfiles**, pulsa una flecha lateral para cargar o guardar.
 - Pulsa **OK** para aplicar sobre todas las entradas. Selecciona la fuente desde el televisor. Para retirar el filtro, abre CRTsim o apaga la pantalla.
@@ -15,6 +17,8 @@ Superposición estática para Android TV. Instala la APK y permite mostrar conte
 
 Static overlay for Android TV. Install the APK and allow display over other apps. HDMI video is never sampled.
 
+- **TV model** is the first row. Each of the 15 presets combines a mask and scanlines. Adjust them independently and save the result in Profiles.
+- **Smoothing** offers Hard, Area, Sharp, Fine, Cosine and Gaussian. Try Sharp or Fine at 224 lines for Neo Geo.
 - In PREVIEW use ↑ ↓ to select a row and ← → to change it. **Language** switches between English and Spanish independently of console profiles.
 - **Mask** cycles through 15 TV presets, three classic patterns and Off. Adjust RGB strength and scale. Press a side arrow on **Profiles** to load or save.
 - Press **OK** to apply across inputs. Select the source on the TV. Reopen CRTsim or turn off the screen to remove the overlay.
@@ -46,4 +50,4 @@ The linked specifications identify mask families. Pitch, tint and strength are a
 
 Android 8+ · Java 8 · Android SDK 34 · Xiaomi Mi TV 4S
 
-SHA-256 `c554d05d159e91120e312907b6696ed332a894e2a9acb581b1a65482f71fc770`
+SHA-256 `ac1d037acd872779fef3466b9f48d1bd0fb2839eb980ac1fd8e61a7f12de469f`

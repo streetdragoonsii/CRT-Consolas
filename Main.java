@@ -59,13 +59,36 @@ public class Main extends Activity {
    return ((a/2)<<24)|(low*0x010101)|(255<<(16-8*(stripe%3)));
   }
  }
- String config(){return mode+","+level+","+smooth+","+mask+","+strength+","+pitch+","+edge;}
+ String config(){return mode+","+level+","+(filter!=0)+","+mask+","+strength+","+pitch+","+edge+","+filter+","+model;}
  int lines(){return mode==0?240:rows[mode];}
  int mode=1,level=45;
  boolean arcade=true;
  Layer layer;
  boolean hud=true;
- boolean smooth=true,dirty=false;
+ boolean dirty=false;
+ int filter=2,model=-1;
+ // Stable model order. Line index, darkness, edge filter, mask strength, scale, vignette.
+ static final int[][] presets={
+  {1,40,2,20,1,5},{2,45,3,20,1,5},{1,50,4,30,1,15},{2,45,2,25,1,10},
+  {1,45,1,25,1,10},{2,40,2,25,1,10},{2,45,4,20,1,15},
+  {1,35,3,25,1,10},{2,40,5,20,1,5},
+  {2,45,2,20,1,5},{1,40,4,30,1,10},{2,35,3,20,1,5},
+  {3,40,1,25,1,10},{3,45,5,20,1,10},{2,40,4,25,1,15}
+ };
+ void preset(int index){
+  model=index;
+  int[] v=presets[index];
+  mode=v[0];level=v[1];filter=v[2];mask=index+4;strength=v[3];pitch=v[4];edge=v[5];
+ }
+ boolean modified(){
+  if(model<0)return false;
+  int[] v=presets[model];
+  return mode!=v[0]||level!=v[1]||filter!=v[2]||mask!=model+4||strength!=v[3]||pitch!=v[4]||edge!=v[5];
+ }
+ String filterName(){
+  return (en?new String[]{"Hard","Area","Sharp","Fine","Cosine","Gaussian"}:
+    new String[]{"Sin suavizar","Promedio","N\u00edtido","Fino","Coseno","Gaussiano"})[filter];
+ }
  String profile="";
  SharedPreferences saved;
  void save(String name){
@@ -77,7 +100,9 @@ public class Main extends Activity {
   String value=saved.getString("p."+name,null);
   if(value==null)return;
   String[] parts=value.split(",");
-  mode=Integer.parseInt(parts[0]);if(mode==0)mode=2;level=Integer.parseInt(parts[1]);smooth=Boolean.parseBoolean(parts[2]);
+  mode=Integer.parseInt(parts[0]);if(mode==0)mode=2;level=Integer.parseInt(parts[1]);filter=parts.length>=8?limit(Integer.parseInt(parts[7]),5):(Boolean.parseBoolean(parts[2])?1:0);
+  model=parts.length>=9?Integer.parseInt(parts[8]):-1;
+  if(model<0||model>=models.length)model=-1;
   mask=0;strength=25;pitch=1;edge=0;
   if(parts.length>=7){mask=Integer.parseInt(parts[3]);strength=Integer.parseInt(parts[4]);if(mask<0||mask>=models.length+4)mask=0;pitch=Integer.parseInt(parts[5]);edge=Integer.parseInt(parts[6]);}
   profile=name;dirty=false;hud=true;layer.invalidate();
@@ -116,7 +141,7 @@ public class Main extends Activity {
   }
   public int onStartCommand(Intent i,int flags,int id){
    int n=i.getIntExtra("n",0), power=i.getIntExtra("power",0);
-   boolean soft=i.getBooleanExtra("soft",true);
+   int soft=i.getIntExtra("filter",2);
    if(n<=0||!android.provider.Settings.canDrawOverlays(this)){stopSelf();return START_NOT_STICKY;}
    try{
     if(overlay!=null)wm.removeViewImmediate(overlay);
@@ -144,7 +169,7 @@ public class Main extends Activity {
   int n=lines();
   if(level>0&&2*n>layer.getHeight()){Toast.makeText(this,t("Reduce el numero de lineas","Choose fewer lines"),Toast.LENGTH_SHORT).show();return;}
   if(level==0&&(mask==0||strength==0)&&edge==0){finish();return;}
-  try{startForegroundService(new Intent(this,Lines.class).putExtra("n",n).putExtra("power",level).putExtra("soft",smooth).putExtra("mask",mask).putExtra("strength",strength).putExtra("pitch",pitch).putExtra("edge",edge));finish();}
+  try{startForegroundService(new Intent(this,Lines.class).putExtra("n",n).putExtra("power",level).putExtra("filter",filter).putExtra("mask",mask).putExtra("strength",strength).putExtra("pitch",pitch).putExtra("edge",edge));finish();}
     catch(RuntimeException e){Toast.makeText(this,t("No se pudo activar","Could not enable filter"),Toast.LENGTH_LONG).show();}
  }
  protected void onResume(){super.onResume();stopService(new Intent(this,Lines.class));}
@@ -159,7 +184,7 @@ public class Main extends Activity {
   super.onCreate(b);en=english(this);getWindow().addFlags(128);
   getWindow().getDecorView().setSystemUiVisibility(5894);
   layer=new Layer();setContentView(layer);
-  saved=getSharedPreferences("consolas",0);restore(saved.getString("last",""));
+  saved=getSharedPreferences("consolas",0);preset(0);restore(saved.getString("last",""));
  }
  public boolean dispatchKeyEvent(KeyEvent e){
   if(e.getAction()!=KeyEvent.ACTION_DOWN)return super.dispatchKeyEvent(e);
@@ -169,22 +194,23 @@ public class Main extends Activity {
   if(k==82){if(e.getRepeatCount()==0)menu();return true;}
   if(k<19||k>22)return super.dispatchKeyEvent(e);
   if(!hud){hud=true;cursor=0;layer.invalidate();return true;}
-  if(k==19||k==20)cursor=(cursor+(k==19?10:1))%11;
+  if(k==19||k==20)cursor=(cursor+(k==19?11:1))%12;
   else{
    int d=k==21?-1:1;
-   if(cursor>=1&&cursor<=7)dirty=true;
+   if(cursor<=7)dirty=true;
    switch(cursor){
-    case 0:if(e.getRepeatCount()==0)arcade=!arcade;break;
+    case 0:preset(model<0?(d>0?0:models.length-1):(model+d+models.length)%models.length);break;
     case 1:mode=1+(mode-1+d+rows.length-1)%(rows.length-1);break;
     case 2:level=limit(level+d*5,100);break;
-    case 3:if(e.getRepeatCount()==0)smooth=!smooth;break;
+    case 3:filter=(filter+d+6)%6;break;
     case 4:mask=(mask+d+models.length+4)%(models.length+4);break;
     case 5:strength=limit(strength+d*5,65);break;
     case 6:pitch=1+limit(pitch-1+d,3);break;
     case 7:edge=limit(edge+d*5,60);break;
     case 8:if(e.getRepeatCount()==0)menu();break;
     case 9:if(e.getRepeatCount()==0){en=!en;saved.edit().putBoolean("english",en).apply();layer.chart=layer.makeChart();}break;
-    case 10:hud=false;
+    case 10:if(e.getRepeatCount()==0)arcade=!arcade;break;
+    case 11:hud=false;
    }
   }
   layer.invalidate();return true;
@@ -216,12 +242,33 @@ public class Main extends Activity {
   }
  }
  protected void onStop(){super.onStop();finish();}
- static double integral(double x){return Math.floor(x)*.5+Math.max(0,x-Math.floor(x)-.5);}
- static void drawLines(Canvas c,Paint p,int w,int h,int n,int level,boolean smooth){
+ // Integrate over each output pixel to handle fractional periods without blurring the video.
+ static double integral(double x,double width){
+  double k=Math.floor(x);
+  return k*width+Math.max(0,Math.min(width,x-k-(.75-width/2)));
+ }
+ static double coverage(double a,double b,int filter){
+  double mid=(a+b)*.5;
+  if(filter==0)return mid%1>=.5?1:0;
+  if(filter==4)return .5+(Math.cos(2*Math.PI*b)-Math.cos(2*Math.PI*a))/(4*Math.PI*(b-a));
+  if(filter==5){
+   double total=0;
+   for(int i=0;i<16;i++){
+    double d=(a+(i+.5)*(b-a)/16)-.75;
+    d-=Math.rint(d);
+    total+=Math.exp(-d*d/(2*.15*.15));
+   }
+   return total/16;
+  }
+  double width=filter==3?.30:.50;
+  double value=Math.max(0,Math.min(1,(integral(b,width)-integral(a,width))/(b-a)));
+  return filter==2?value*value*(3-2*value):value;
+ }
+ static void drawLines(Canvas c,Paint p,int w,int h,int n,int level,int filter){
   boolean valid=n>0&&2*n<=h;
    if(valid)for(int y=0;y<h;y++){
     double a=(double)y*n/h,b=(double)(y+1)*n/h;
-    double coverage=smooth?(integral(b)-integral(a))/(b-a):(((a+b)*.5)%1>=.5?1:0);
+    double coverage=coverage(a,b,filter);
     p.setColor(Color.argb((int)Math.round(2.55*level*coverage),0,0,0));
     c.drawRect(0,y,w,y+1,p);
    }
@@ -276,7 +323,7 @@ public class Main extends Activity {
     for(int i=0;i<16;i++){int v=i*17;p.setColor(Color.rgb(v,v,v));c.drawRect(i*w/16,h*.72f,(i+1)*w/16,h,p);}
    }
    boolean valid=n>0&&2*n<=h;
-   drawLines(c,p,w,h,n,level,smooth);
+   drawLines(c,p,w,h,n,level,filter);
    fx.render(c,w,h,mask,strength,pitch,edge);
    c.scale(w/1280f,h/720f);
    p.setAntiAlias(true);
@@ -284,22 +331,24 @@ public class Main extends Activity {
    label(c,"PREVIEW",55,60,21,0xff082129,true);
    if(!hud)return;
    box(c,745,25,1248,694,0xfa101922);
-   label(c,"CRTsim  0.7",773,69,26,0xff69f1ca,true);
+   label(c,"CRTsim  0.8",773,69,26,0xff69f1ca,true);
    label(c,(profile.isEmpty()?t("Personalizado","Custom"):shorten(profile))+(dirty?" *":""),942,68,20,0xffd6e1ee,false);
-   String[] names=en?new String[]{"Test card","Lines","Intensity","Smoothing","Mask","RGB strength","Scale","Vignette","Profiles","Language","Panel"}:
-     new String[]{"Carta de ajuste","L\u00edneas","Intensidad","Suavizado","M\u00e1scara","Fuerza RGB","Escala","Bordes","Perfiles","Idioma","Panel"};
-   String[] vals={arcade?"Arcade":t("Barras","Bars"),""+n,level+"%",smooth?t("S\u00ed","Yes"):"No",maskName(),strength+"%",pitch+"x",edge+"%",t("Abrir","Open"),en?"English":"Espa\u00f1ol",t("Ocultar","Hide")};
-   for(int r=0;r<11;r++){
-    int y=89+r*41;
+   String[] names=en?new String[]{"TV model","Lines","Intensity","Smoothing","Mask","RGB strength","Scale","Vignette","Profiles","Language","Test card","Panel"}:
+     new String[]{"Modelo TV","L\u00edneas","Intensidad","Suavizado","M\u00e1scara","Fuerza RGB","Escala","Bordes","Perfiles","Idioma","Carta de ajuste","Panel"};
+   String[] vals={model<0?t("Personalizado","Custom"):models[model],""+n,level+"%",filterName(),maskName(),strength+"%",pitch+"x",edge+"%",t("Abrir","Open"),en?"English":"Espa\u00f1ol",arcade?"Arcade":t("Barras","Bars"),t("Ocultar","Hide")};
+   for(int r=0;r<12;r++){
+    int y=85+r*38;
     boolean focus=r==cursor;
-    if(focus)box(c,759,y,1234,y+39,0xff69f1ca);
+    if(focus)box(c,759,y,1234,y+36,0xff69f1ca);
     int color=focus?0xff082129:0xffe6eef7;
-    label(c,names[r],775,y+29,20,color,focus);
+    label(c,names[r],775,y+26,20,color,focus);
     String v=focus?"\u2039  "+vals[r]+"  \u203a":vals[r];
-    label(c,v,1214,y+29,r==4?17:20,focus?color:0xffa6bbce,focus,true);
+    label(c,v,1214,y+26,(r==4||r==0)?17:20,focus?color:0xffa6bbce,focus,true);
    }
    String info=!valid&&level>0?t("Reduce las l\u00edneas para aplicar","Choose fewer lines"):arcade?"Arcade   /   320 x 224   /   4:3":t("Barras y escala de grises","Color bars and grayscale");
    if(cursor==4&&mask>=4&&valid)info=(mask-3)+" / "+models.length+"     "+(mask<8?t("Rejilla de apertura","Aperture grille"):t("M\u00e1scara de ranuras","Slot mask"));
+   if(cursor==0&&valid)info=(model<0?"":(model+1)+"/15   ")+(modified()?t("Ajustado","Edited"):t("M\u00e1scara + l\u00edneas","Mask + lines"))+"   /   "+n+"   /   "+filterName();
+   if(cursor==3&&valid)info=t("Paso: ","Pitch: ")+Math.round(100.0*h/n)/100.0+" px   /   "+filterName();
    label(c,info,774,568,17,0xffffd086,false);
    box(c,765,584,1228,638,0xff25473f);
    label(c,t("OK    Aplicar a todas las entradas","OK    Apply to all inputs"),794,619,22,0xff93ffdf,true);
